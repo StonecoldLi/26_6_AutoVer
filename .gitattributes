@@ -1,0 +1,2 @@
+# Model checkpoints are large binary files; use Git LFS when publishing to GitHub.
+*.pth filter=lfs diff=lfs merge=lfs -text

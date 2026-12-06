@@ -1,0 +1,122 @@
+{
+  "run_name": "new_video_complete",
+  "stages": {
+    "preprocessing": true,
+    "segmentation": true,
+    "stitching": true,
+    "render_defects": true
+  },
+  "preprocessing": {
+    "module_dir": "1_auto_preprocessing",
+    "config": "1_auto_preprocessing/configs/default.json",
+    "output_subdir": "preprocessing",
+    "overrides": {
+      "video": "../Sample_data/new_video.mp4",
+      "fallback_start_frame": 0,
+      "alignment": {
+        "max_frames": 12000,
+        "calibration_frames": 50,
+        "consecutive_frames": 10
+      },
+      "extraction": {
+        "offset_frames": 0,
+        "frame_step": 0,
+        "max_images": 8,
+        "resize_scale": 0.5
+      }
+    }
+  },
+  "input_transform": {
+    "width_outlier_ratio": 1.5,
+    "center_width_fraction": 0.7,
+    "center_height_fraction": 0.7
+  },
+  "cylindrical_unwrap": {
+    "enabled": false,
+    "focal_length_mm": 2.8,
+    "sensor_width_mm": 4.8,
+    "cable_diameter_mm": 70.0,
+    "output_width": 0,
+    "boundary_smooth_window": 9,
+    "common_angle_percentile": 2.5,
+    "angle_safety_fraction": 0.98
+  },
+  "segmentation": {
+    "module_dir": "2_seg",
+    "checkpoint": "2_seg/pretrained/s9_deeplabv3plus_r50.pth",
+    "tta": false,
+    "alpha": 0.45,
+    "save_solid": false
+  },
+  "stitching": {
+    "module_dir": "3_auto_2D",
+    "run_superglue": true,
+    "reuse_match_cache": false,
+    "superglue_viz": true,
+    "force_cpu": true,
+    "start": 0,
+    "max_frames": null,
+    "center_half_width": null,
+    "feather_px": 20,
+    "blend_mode": "overlay",
+    "preview_pair_index": 0,
+    "accumulate_dx": true,
+    "matching": {
+      "resized_width": -1,
+      "resized_height": -1,
+      "superglue": "indoor",
+      "max_keypoints": 2048,
+      "nms_radius": 4,
+      "keypoint_threshold": 0.005,
+      "match_threshold": 0.4,
+      "same_side_only": true,
+      "ransac_type": "homography",
+      "ransac_thresh": 1.5,
+      "ransac_min_inliers": 8,
+      "roi_x_min": 0.0,
+      "roi_x_max": 1.0,
+      "roi_y0_min": 0.0,
+      "roi_y0_max": 1.0,
+      "roi_y1_min": 0.0,
+      "roi_y1_max": 1.0,
+      "xdiff_threshold_resized": 10.0,
+      "max_abs_dx": 25.0,
+      "min_abs_dy": 20.0,
+      "max_abs_dy": 300.0,
+      "y_direction": "auto",
+      "cluster_bin_size": 8.0,
+      "cluster_tolerance": 30.0,
+      "min_inliers": 6,
+      "default_dx": 0.0,
+      "default_dy": 70.0,
+      "smooth_radius": 0,
+      "max_dx_deviation": 20.0,
+      "max_dy_deviation": 80.0
+    }
+  },
+  "quality_control": {
+    "enabled": true,
+    "fail_on_error": true,
+    "min_superglue_matches": 6,
+    "warning_superglue_matches": 12,
+    "min_cluster_inliers": 6,
+    "fail_on_fallback": true,
+    "fail_on_smoothing": true
+  },
+  "postprocessing": {
+    "common_coverage_crop": {
+      "enabled": true,
+      "safety_margin_px": 1,
+      "extra_crop": {
+        "left": 0,
+        "right": 0,
+        "top": 0,
+        "bottom": 0
+      }
+    }
+  },
+  "storage": {
+    "runs_dir": "runs",
+    "cleanup_temporary_on_success": false
+  }
+}

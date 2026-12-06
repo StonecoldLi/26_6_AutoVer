@@ -1,0 +1,40 @@
+{
+  "run_name": "my_video",
+  "video": "../Sample_data/my_video.mp4",
+  "checkpoint": "checkpoints/hed_best.pth",
+  "output_dir": "outputs/my_video",
+  "alignment": {
+    "max_frames": 12000,
+    "calibration_frames": 50,
+    "consecutive_frames": 10,
+    "roi_left_frac": 0.4,
+    "roi_right_frac": 0.6,
+    "max_corners": 400,
+    "refresh_below": 60
+  },
+  "fallback_start_frame": 0,
+  "extraction": {
+    "offset_frames": 0,
+    "frame_step": 0,
+    "max_images": 8,
+    "resize_scale": 0.5
+  },
+  "segmentation": {
+    "low_th": 0.4,
+    "high_th": 1.0,
+    "edge_margin": 5,
+    "min_r": 120,
+    "min_diff": 60,
+    "dens_radius": 3,
+    "dens_min_neighbors": 3,
+    "ransac_tol_clean": 2.5,
+    "ransac_iter_clean": 800,
+    "ransac_tol_fit": 3.0,
+    "ransac_iter_fit": 1000
+  },
+  "rectification": {
+    "center_band_frac": 0.1,
+    "smooth_win": 9
+  },
+  "export_crop_preview": true
+}

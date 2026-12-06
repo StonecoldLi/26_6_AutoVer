@@ -1,0 +1,5 @@
+# Keep the inference checkpoint in pretrained/ under version control.
+outputs/
+preds/
+__pycache__/
+*.pyc

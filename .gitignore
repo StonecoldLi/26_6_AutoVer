@@ -1,0 +1,36 @@
+# Python environments and caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ipynb_checkpoints/
+
+# Local task configurations
+configs/workflow.local*.json
+
+# Input videos and generated workflow results
+Sample_data/*
+!Sample_data/README.md
+runs/*
+!runs/.gitkeep
+
+# Standalone module outputs
+1_auto_preprocessing/outputs/
+2_seg/preds/
+2_seg/outputs/
+3_auto_2D/match_artifacts/
+3_auto_2D/outputs/
+
+# Raw media should remain outside version control
+*.mp4
+*.MP4
+*.avi
+*.mov
+*.mkv
+
+# Logs, archives and operating-system files
+*.log
+*.zip
+.DS_Store
+Thumbs.db
