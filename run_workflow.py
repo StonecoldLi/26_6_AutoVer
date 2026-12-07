@@ -15,7 +15,7 @@ import sys
 import traceback
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
+from typing import Any, Dict, Iterable, Iterator, List, Mapping, Optional, Sequence, Tuple
 
 import cv2
 import numpy as np
@@ -227,6 +227,7 @@ def run_command(command: Sequence[str], cwd: Path, log_path: Path) -> Dict[str, 
     result = subprocess.run(
         [str(item) for item in command],
         cwd=str(cwd),
+        env={**os.environ, "PYTHONIOENCODING": "utf-8"},
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
         encoding="utf-8",
@@ -1024,7 +1025,10 @@ def run_defect_rendering(
     return statistics
 
 
-def execute(config_path: Path, config: Dict[str, Any], args: argparse.Namespace) -> None:
+def iter_workflow(
+    config_path: Path, config: Dict[str, Any], args: argparse.Namespace
+) -> Iterator[str]:
+    """Run the shared pipeline, yielding milestones after outputs are recorded."""
     from workflow_steps import (
         center_crop_inputs,
         common_coverage_crop,
@@ -1045,14 +1049,19 @@ def execute(config_path: Path, config: Dict[str, Any], args: argparse.Namespace)
     if errors:
         raise WorkflowError("Preflight failed:\n- " + "\n- ".join(errors))
 
-    if context["run_dir"].exists():
+    run_dir = context["run_dir"]
+    if run_dir.exists():
         if args.force:
-            reset_directory(context["run_dir"], context["runs_root"])
+            reset_directory(run_dir, context["runs_root"])
         elif not args.resume:
             raise WorkflowError(
-                "Workflow output already exists: {}. Use --resume or --force.".format(context["run_dir"])
+                "Workflow output already exists: {}. Use --resume or --force.".format(run_dir)
             )
-    context["run_dir"].mkdir(parents=True, exist_ok=True)
+    else:
+        try:
+            run_dir.mkdir(parents=True, exist_ok=args.resume)
+        except FileExistsError as exc:
+            raise WorkflowError("Workflow output was just created by another run: {}".format(run_dir)) from exc
     context["temporary_dir"].mkdir(parents=True, exist_ok=True)
     context["logs_dir"].mkdir(parents=True, exist_ok=True)
 
@@ -1073,6 +1082,7 @@ def execute(config_path: Path, config: Dict[str, Any], args: argparse.Namespace)
     write_json(manifest_path, manifest)
 
     try:
+        yield "started"
         if stage_enabled(config, "preprocessing"):
             rectified_paths = run_preprocessing(config, context, manifest, args.resume)
         else:
@@ -1085,6 +1095,7 @@ def execute(config_path: Path, config: Dict[str, Any], args: argparse.Namespace)
                 rectified_dir=str(context["rectified_dir"]),
                 image_count=len(rectified_paths),
             )
+        yield "preprocessing"
 
         source_frames_dir = context["preprocessing_output"] / "frames"
         source_sheath_masks_dir = context["preprocessing_output"] / "segmentation" / "masks"
@@ -1126,6 +1137,7 @@ def execute(config_path: Path, config: Dict[str, Any], args: argparse.Namespace)
             )
         else:
             set_stage(manifest, manifest_path, "segmentation", "skipped")
+        yield "segmentation"
 
         transform_cfg = dict(config.get("input_transform", {}))
         width_fraction = float(transform_cfg.get("center_width_fraction", 1.0))
@@ -1158,6 +1170,7 @@ def execute(config_path: Path, config: Dict[str, Any], args: argparse.Namespace)
             )
         else:
             set_stage(manifest, manifest_path, "input_transform", "skipped")
+        yield "input_transform"
 
         if stage_enabled(config, "stitching"):
             module, stitched_paths, positions, metadata, placements = run_stitching(
@@ -1169,6 +1182,7 @@ def execute(config_path: Path, config: Dict[str, Any], args: argparse.Namespace)
             )
         else:
             raise WorkflowError("stitching must be enabled for this workflow")
+        yield "stitching"
 
         quality_cfg = dict(config.get("quality_control", {}))
         if bool(quality_cfg.get("enabled", True)):
@@ -1189,6 +1203,7 @@ def execute(config_path: Path, config: Dict[str, Any], args: argparse.Namespace)
                 )
         else:
             set_stage(manifest, manifest_path, "quality_control", "skipped")
+        yield "quality_control"
 
         if stage_enabled(config, "render_defects"):
             run_defect_rendering(
@@ -1202,6 +1217,7 @@ def execute(config_path: Path, config: Dict[str, Any], args: argparse.Namespace)
             )
         else:
             set_stage(manifest, manifest_path, "render_defects", "skipped")
+        yield "render_defects"
 
         common_crop_cfg = dict(config.get("postprocessing", {}).get("common_coverage_crop", {}))
         final_dir = context["run_dir"] / "final"
@@ -1242,6 +1258,11 @@ def execute(config_path: Path, config: Dict[str, Any], args: argparse.Namespace)
         }
         write_json(manifest_path, manifest)
         print("\nWorkflow completed: {}".format(context["run_dir"]))
+    except (GeneratorExit, KeyboardInterrupt):
+        manifest["status"] = "interrupted"
+        manifest["finished_at"] = now()
+        write_json(manifest_path, manifest)
+        raise
     except Exception as exc:
         manifest["status"] = "failed"
         manifest["finished_at"] = now()
@@ -1249,6 +1270,12 @@ def execute(config_path: Path, config: Dict[str, Any], args: argparse.Namespace)
         manifest["traceback"] = traceback.format_exc()
         write_json(manifest_path, manifest)
         raise
+    yield "completed"
+
+
+def execute(config_path: Path, config: Dict[str, Any], args: argparse.Namespace) -> None:
+    for _ in iter_workflow(config_path, config, args):
+        pass
 
 
 def parse_args() -> argparse.Namespace:
